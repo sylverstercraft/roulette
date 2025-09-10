@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roulette Wheel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #374151;
+            padding: 1rem;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2rem;
+            background-color: #ffffff;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        #roulette-container {
+            position: relative;
+            width: 90vw;
+            height: 90vw;
+            max-width: 400px;
+            max-height: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #roulette-wheel {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            border-radius: 50%;
+            border: 8px solid #cbd5e1;
+            transition: transform 4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            overflow: hidden;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.1), 0 8px 16px rgba(0,0,0,0.2);
+            background-color: #fff;
+        }
+
+        .segment {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            transform-origin: 100% 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #374151;
+            transform: rotate(calc(var(--start-angle) * 1deg)) skewY(calc(var(--skew-angle) * 1deg));
+            overflow: hidden;
+        }
+
+        .segment-content {
+            position: absolute;
+            transform: skewY(calc(var(--segment-skew) * -1deg)) rotate(calc(var(--segment-rotation) * -1deg));
+            top: 50%;
+            left: 50%;
+            font-size: 2.5rem;
+        }
+
+        #pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-bottom: 25px solid #ef4444;
+            z-index: 10;
+        }
+
+        #result {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            min-height: 2.5rem;
+        }
+
+        .spin-button {
+            padding: 0.75rem 2rem;
+            font-size: 1rem;
+            font-weight: bold;
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .spin-button:hover {
+            background-color: #2563eb;
+        }
+
+        .spin-button:active {
+            transform: scale(0.98);
+        }
+
+        .spin-button:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+<div class="container">
+    <h1 class="text-3xl font-bold text-center">Roulette of Fortune</h1>
+    <p class="text-gray-500 text-center">Click and drag or press the button to spin the wheel!</p>
+
+    <div id="roulette-container">
+        <div id="roulette-wheel"></div>
+        <div id="pointer"></div>
+    </div>
+
+    <button id="spin-button" class="spin-button">Spin</button>
+
+    <div id="result" class="text-3xl font-bold mt-4"></div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const wheel = document.getElementById('roulette-wheel');
+        const spinButton = document.getElementById('spin-button');
+        const resultDisplay = document.getElementById('result');
+
+        // Added icons back in
+        const options = ['☀️', '☁️', '🌧️', '☁️', '🌧️', '☁️', '🌧️'];
+        const colors = ['#fde047', '#94a3b8', '#6b7280', '#94a3b8', '#6b7280', '#94a3b8', '#6b7280'];
+        const numSegments = options.length;
+        const segmentAngle = 360 / numSegments;
+
+        function createWheel() {
+            wheel.innerHTML = '';
+            options.forEach((option, index) => {
+                const segment = document.createElement('div');
+                segment.className = 'segment';
+                segment.style.setProperty('--start-angle', index * segmentAngle);
+                segment.style.setProperty('--skew-angle', 90 - segmentAngle);
+                segment.style.backgroundColor = colors[index];
+                
+                const content = document.createElement('div');
+                content.className = 'segment-content';
+                content.textContent = option;
+                content.style.setProperty('--segment-skew', 90 - segmentAngle);
+                content.style.setProperty('--segment-rotation', -1 * (index * segmentAngle + segmentAngle / 2));
+                
+                segment.appendChild(content);
+
+                wheel.appendChild(segment);
+            });
+        }
+
+        createWheel();
+
+        let isDragging = false;
+        let startAngle = 0;
+        let startMouseX = 0;
+        let startMouseY = 0;
+        let currentRotation = 0;
+
+        function handleDragStart(e) {
+            if (e.button !== 0 && !e.touches) return;
+            isDragging = true;
+            e.preventDefault();
+            const rect = wheel.getBoundingClientRect();
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+            startMouseX = clientX;
+            startMouseY = clientY;
+            startAngle = Math.atan2(startMouseY - rect.top - rect.height / 2, startMouseX - rect.left - rect.width / 2);
+            wheel.style.transition = 'none';
+        }
+
+        function handleDragMove(e) {
+            if (!isDragging) return;
+            const rect = wheel.getBoundingClientRect();
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+            const currentAngle = Math.atan2(clientY - rect.top - rect.height / 2, clientX - rect.left - rect.width / 2);
+            const deltaAngle = currentAngle - startAngle;
+            currentRotation += (deltaAngle * 180 / Math.PI);
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+            startAngle = currentAngle;
+        }
+
+        function handleDragEnd() {
+            if (!isDragging) return;
+            isDragging = false;
+            spinWheel();
+        }
+
+        function spinWheel() {
+            resultDisplay.textContent = '';
+            spinButton.disabled = true;
+            wheel.style.transition = 'transform 4s cubic-bezier(0.2, 0.8, 0.2, 1)';
+            
+            // Randomly pick a segment
+            const randomIndex = Math.floor(Math.random() * numSegments);
+
+            // Calculate a powerful, random spin
+            const minFullSpins = 8;
+            const maxFullSpins = 15;
+            const randomFullSpins = Math.floor(Math.random() * (maxFullSpins - minFullSpins + 1)) + minFullSpins;
+            const targetRotation = currentRotation + (randomFullSpins * 360) + (360 - (randomIndex * segmentAngle)) + (segmentAngle / 2);
+
+            wheel.style.transform = `rotate(${targetRotation}deg)`;
+
+            setTimeout(() => {
+                const chosenOption = options[randomIndex];
+                let chosenText = '';
+                if (chosenOption === '☀️') {
+                    chosenText = 'A sun! It will be a clear day!';
+                } else if (chosenOption === '☁️') {
+                    chosenText = 'A cloud! Expect some clouds in the sky.';
+                } else {
+                    chosenText = 'A rainstorm! Get your umbrella ready!';
+                }
+                resultDisplay.textContent = `${chosenOption} ${chosenText}`;
+                spinButton.disabled = false;
+                currentRotation = targetRotation % 360;
+            }, 4100);
+        }
+
+        // Mouse events
+        wheel.addEventListener('mousedown', handleDragStart);
+        window.addEventListener('mousemove', handleDragMove);
+        window.addEventListener('mouseup', handleDragEnd);
+
+        // Touch events for mobile
+        wheel.addEventListener('touchstart', (e) => handleDragStart(e), { passive: false });
+        window.addEventListener('touchmove', (e) => handleDragMove(e), { passive: false });
+        window.addEventListener('touchend', handleDragEnd);
+
+        // Button click
+        spinButton.addEventListener('click', spinWheel);
+    });
+</script>
+
+</body>
+</html>
